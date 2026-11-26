@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>서울 지하철 반경 1km 맛집/카페 룰렛</title>
+  <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=<%= naverMapKeyId %>"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, sans-serif; }
+    body { background: #f5f7fa; color: #222; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header { background: #fff; padding: 22px 24px; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+    .station-title { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .line-badge { color: #fff; font-weight: 700; font-size: 13px; padding: 4px 10px; border-radius: 20px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    select, button, .btn { padding: 10px 14px; border-radius: 10px; border: 1px solid #ddd; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
+    .btn-random { background: #111; color: #fff; border: none; }
+    .btn-search { background: #ff5a1f; color: #fff; border: none; }
+    .btn-place-random { background: #111; color: #fff; border: none; }
+    .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card-box { background: #fff; padding: 20px; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+    .section-title { font-size: 18px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .selector-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px; background: #f8f9fb; border-radius: 12px; align-items: center; }
+    .candidate-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+    .candidate-item { border: 1px solid #eee; border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .candidate-item.active { border: 2px solid #ff5a1f; background: #fff7f4; }
+    .badge-cat { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #eef3ff; color: #2b59ff; margin-right: 4px; }
+    .badge-food { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #fff0f0; color: #e03e3e; margin-right: 6px; }
+    .addr-text { font-size: 12px; color: #666; margin-top: 3px; }
+    .btn-add { background: #222; color: #fff; border: none; font-size: 12px; padding: 7px 12px; border-radius: 8px; white-space: nowrap; }
+    .result-card { display: none; margin-top: 16px; background: #1e1e20; color: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+    .result-meta { font-size: 13px; color: #ffb38a; font-weight: 700; margin-bottom: 6px; }
+    .result-name { font-size: 21px; font-weight: 800; margin-bottom: 6px; }
+    .result-addr { font-size: 13px; color: #d4d4d8; margin-bottom: 14px; }
+    .btn-naver-primary { display: block; width: 100%; text-align: center; background: #ff5a1f; color: #fff; padding: 13px; border-radius: 10px; font-weight: 800; font-size: 15px; text-decoration: none; margin-bottom: 10px; }
+    .btn-respin-full { display: block; width: 100%; background: #2f2f33; color: #fff; border: 1px solid #444; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+    #map { width: 100%; height: 340px; border-radius: 12px; margin-bottom: 14px; border: 1px solid #eee; }
+    .picked-box { background: #f9fafb; border-radius: 12px; padding: 14px; border: 1px dashed #ccc; margin-top: 12px; }
+    .picked-item { background: #fff; border: 1px solid #eee; border-radius: 8px; padding: 10px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="station-title">
+          <span class="line-badge" style="background:<%= currentStation.line_color %>"><%= currentStation.line_number %></span>
+          <h1><%= currentStation.station_name %></h1>
+          <span style="color:#666; font-size:14px;">(<%= currentStation.area_tags %>)</span>
+        </div>
+        <p style="color:#555; font-size:14px;"><%= currentStation.summary %> · <strong>반경 1km 고정</strong></p>
+      </div>
+      <div class="controls">
+        <form action="/" method="GET" style="display:inline;">
+          <select name="station_id" onchange="this.form.submit()">
+            <% stations.forEach(st => { %>
+              <option value="<%= st.id %>" <%= st.id === currentStation.id ? 'selected' : '' %>>
+                <%= st.station_name %> (<%= st.area_tags %>)
+              </option>
+            <% }) %>
+          </select>
+        </form>
+        <a href="/random-station" class="btn btn-random">🎲 역 랜덤 돌리기</a>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card-box">
+        <div class="section-title">
+          <span>🔍 반경 1km 내 실존 가게 (<span id="found-count">0</span>곳)</span>
+        </div>
+
+        <div class="selector-bar">
+          <select id="sel-category" onchange="toggleFoodSelect()">
+            <option value="점심">🍚 점심</option>
+            <option value="카페">☕ 카페</option>
+            <option value="저녁">🍝 저녁</option>
+            <option value="술집">🍺 술집</option>
+          </select>
+          <select id="sel-food">
+            <option value="전체" selected>전체 (양식·한식·일식·중식)</option>
+            <option value="한식">한식</option>
+            <option value="양식">양식</option>
+            <option value="일식">일식</option>
+            <option value="중식">중식</option>
+          </select>
+          <button type="button" class="btn-search" onclick="searchPlaces('SEARCH', false)">가게 찾기</button>
+          <button type="button" class="btn-place-random" onclick="randomPickPlace()">🎲 랜덤 돌리기</button>
+        </div>
+
+        <div id="candidate-list" class="candidate-list">
+          <p style="color:#777; font-size:14px; padding:12px 0;">카테고리를 선택한 뒤 <strong>[가게 찾기]</strong> 또는 <strong>[🎲 랜덤 돌리기]</strong>를 누르면 <%= currentStation.station_name %> 반경 1km 안의 실제 가게가 추천됩니다.</p>
+        </div>
+
+        <div id="result-card" class="result-card">
+          <div class="result-meta" id="res-meta">한식 · 179m</div>
+          <div class="result-name" id="res-name">가게명</div>
+          <div class="result-addr" id="res-addr">주소</div>
+
+          <a id="res-naver-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-naver-primary">
+            네이버지도에서 보기 ↗
+          </a>
+
+          <button type="button" class="btn-respin-full" onclick="spinAgainInRadius()">다시 돌리기</button>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <div class="section-title">
+          <span>🗺️ 반경 1km 고정 지도</span>
+          <span style="font-size:12px; color:#ff4b4b;">🔒 영역 고정</span>
+        </div>
+        <div id="map"></div>
+
+        <div class="picked-box">
+          <strong>✅ 최근 본 가게 (<span id="recent-count">0</span>곳)</strong>
+          <div id="recent-list">
+            <p id="empty-recent-msg" style="color:#888; font-size:13px; margin-top:8px;">아직 본 가게가 없습니다.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const station = <%- JSON.stringify(currentStation) %>;
+    let currentCandidates = [];
+    let currentIndex = -1;
+    let lastQueryKey = '';
+    let markers = [];
+
+    const centerPos = new naver.maps.LatLng(station.lat, station.lng);
+    const map = new naver.maps.Map('map', {
+      center: centerPos,
+      zoom: 14,
+      draggable: false,
+      pinchZoom: false,
+      scrollWheel: false,
+      keyboardShortcuts: false,
+      disableDoubleTapZoom: true,
+      disableDoubleClickZoom: true,
+      disableTwoFingerTapZoom: true
+    });
+
+    new naver.maps.Marker({
+      position: centerPos,
+      map: map,
+      icon: {
+        content: `<div style="background:${station.line_color}; color:#fff; padding:5px 10px; border-radius:20px; font-weight:bold; font-size:12px;">🚇 ${station.station_name}</div>`,
+        anchor: new naver.maps.Point(40, 15)
+      }
+    });
+
+    new naver.maps.Circle({
+      map: map,
+      center: centerPos,
+      radius: 1000,
+      fillColor: station.line_color,
+      fillOpacity: 0.1,
+      strokeColor: station.line_color,
+      strokeOpacity: 0.65,
+      strokeWeight: 2
+    });
+
+    function renderMarkers(list, focusIdx = -1) {
+      markers.forEach(m => m.setMap(null));
+      markers = [];
+      list.forEach((p, i) => {
+        if (!p.lat || !p.lng) return;
+        const isSelected = i === focusIdx;
+        const pos = new naver.maps.LatLng(p.lat, p.lng);
+        const marker = new naver.maps.Marker({
+          position: pos,
+          map: map,
+          title: p.place_name,
+          zIndex: isSelected ? 200 : 100
+        });
+        const infoWindow = new naver.maps.InfoWindow({
+          content: `<div style="padding:10px; font-size:13px; line-height:1.5;">
+                      <strong>${p.place_name}</strong> (${p.distance_m}m)<br/>
+                      <a href="${p.naver_url}" target="_blank" style="color:#ff5a1f; font-weight:bold; text-decoration:none;">네이버지도에서 보기 ↗</a>
+                    </div>`
+        });
+        naver.maps.Event.addListener(marker, 'click', () => {
+          const matchIdx = currentCandidates.findIndex(c => c.place_name === p.place_name);
+          if (matchIdx !== -1) selectCandidate(matchIdx, false);
+          infoWindow.open(map, marker);
+        });
+        if (isSelected) infoWindow.open(map, marker);
+        markers.push(marker);
+      });
+    }
+
+    function toggleFoodSelect() {
+      const cat = document.getElementById('sel-category').value;
+      const hideFood = cat === '카페' || cat === '술집';
+      document.getElementById('sel-food').style.display = hideFood ? 'none' : 'inline-block';
+    }
+
+    toggleFoodSelect();
+
+    async function searchPlaces(spinType = 'SEARCH', autoPickRandom = false) {
+      const category = document.getElementById('sel-category').value;
+      const hideFood = category === '카페' || category === '술집';
+      const foodType = hideFood ? category : document.getElementById('sel-food').value;
+      const listEl = document.getElementById('candidate-list');
+      listEl.innerHTML = '<p style="color:#666; padding:12px;">반경 1km 이내 실제 가게를 조회하는 중...</p>';
+
+      try {
+        const res = await fetch(`/api/search-places?station_id=${station.id}&category=${encodeURIComponent(category)}&food_type=${encodeURIComponent(foodType)}&spin_type=${spinType}`);
+        const data = await res.json();
+        if (data.error) {
+          listEl.innerHTML = `<p style="color:#e03e3e; padding:12px;">${data.error}</p>`;
+          return;
+        }
+
+        currentCandidates = data.places || [];
+        currentIndex = -1;
+        lastQueryKey = `${station.id}_${category}_${foodType}`;
+        document.getElementById('found-count').innerText = currentCandidates.length;
+        renderMarkers(currentCandidates);
+
+        if (currentCandidates.length === 0) {
+          listEl.innerHTML = '<p style="color:#888; padding:12px;">반경 1km 이내 조건에 맞는 실제 검색 결과가 없습니다. 다른 카테고리나 역을 선택해 보세요.</p>';
+          return;
+        }
+
+        listEl.innerHTML = currentCandidates.map((p, idx) => `
+          <div class="candidate-item" id="cand-item-${idx}">
+            <div>
+              <div>
+                <span class="badge-cat">${p.category}</span>
+                ${hideFood ? '' : `<span class="badge-food">${p.food_type}</span>`}
+                <strong>${p.place_name}</strong>
+                <span style="color:#888; font-size:12px;">· ${p.distance_m}m</span>
+              </div>
+              <div class="addr-text">${p.road_address}</div>
+            </div>
+            <button type="button" class="btn-add" onclick="selectCandidate(${idx}, true)">선택</button>
+          </div>
+        `).join('');
+
+        if (autoPickRandom) {
+          const randIdx = Math.floor(Math.random() * currentCandidates.length);
+          selectCandidate(randIdx, true);
+        }
+      } catch (err) {
+        listEl.innerHTML = '<p style="color:#e03e3e; padding:12px;">검색 요청 실패</p>';
+      }
+    }
+
+    function randomPickPlace() {
+      const category = document.getElementById('sel-category').value;
+      const hideFood = category === '카페' || category === '술집';
+      const foodType = hideFood ? category : document.getElementById('sel-food').value;
+      const currentKey = `${station.id}_${category}_${foodType}`;
+
+      if (currentCandidates.length > 0 && lastQueryKey === currentKey) {
+        spinAgainInRadius();
+      } else {
+        searchPlaces('PLACE_SPIN', true);
+      }
+    }
+
+    function removeRecentItem(btnEl) {
+      const item = btnEl.closest('.picked-item');
+      if (item) item.remove();
+      const countEl = document.getElementById('recent-count');
+      const nextCount = Math.max(0, Number(countEl.innerText || '0') - 1);
+      countEl.innerText = nextCount;
+      if (nextCount === 0) {
+        document.getElementById('recent-list').innerHTML =
+          '<p id="empty-recent-msg" style="color:#888; font-size:13px; margin-top:8px;">아직 본 가게가 없습니다.</p>';
+      }
+    }
+
+    function appendRecentPlaceUi(place) {
+      const countEl = document.getElementById('recent-count');
+      const listEl = document.getElementById('recent-list');
+      const emptyMsg = document.getElementById('empty-recent-msg');
+      if (emptyMsg) emptyMsg.remove();
+
+      const nextCount = Number(countEl.innerText || '0') + 1;
+      countEl.innerText = nextCount;
+
+      const hideFood = place.category === '카페' || place.category === '술집';
+      const itemDiv = document.createElement('div');
+      itemDiv.className = 'picked-item';
+      itemDiv.innerHTML = `
+        <div>
+          <span class="badge-cat">${place.category}</span>
+          ${hideFood ? '' : `<span class="badge-food">${place.food_type}</span>`}
+          <strong>${place.place_name}</strong>
+          <span style="color:#888; font-size:12px;">(${place.distance_m}m)</span>
+          <div class="addr-text">${place.road_address}</div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <a href="${place.naver_url}" target="_blank" style="color:#ff5a1f; font-size:12px; font-weight:bold; text-decoration:none;">네이버지도</a>
+          <button type="button" onclick="removeRecentItem(this)" style="padding:3px 8px; font-size:11px;">삭제</button>
+        </div>
+      `;
+      listEl.prepend(itemDiv);
+    }
+
+    async function selectCandidate(idx, recordHistory = true) {
+      const p = currentCandidates[idx];
+      if (!p) return;
+      currentIndex = idx;
+
+      document.querySelectorAll('.candidate-item').forEach(el => el.classList.remove('active'));
+      const activeEl = document.getElementById(`cand-item-${idx}`);
+      if (activeEl) {
+        activeEl.classList.add('active');
+        activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      document.getElementById('result-card').style.display = 'block';
+      document.getElementById('res-meta').innerText = `${p.food_type} · ${p.distance_m}m`;
+      document.getElementById('res-name').innerText = p.place_name;
+      document.getElementById('res-addr').innerText = p.road_address;
+      document.getElementById('res-naver-link').href = p.naver_url;
+
+      renderMarkers(currentCandidates, idx);
+
+      if (recordHistory) {
+        appendRecentPlaceUi(p);
+        try {
+          await fetch('/select-place', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...p, station_id: station.id })
+          });
+        } catch (e) {}
+      }
+    }
+
+    function spinAgainInRadius() {
+      if (currentCandidates.length === 0) {
+        searchPlaces('PLACE_SPIN', true);
+        return;
+      }
+      if (currentCandidates.length === 1) {
+        selectCandidate(0, true);
+        return;
+      }
+      let nextIdx = Math.floor(Math.random() * currentCandidates.length);
+      if (nextIdx === currentIndex) {
+        nextIdx = (nextIdx + 1) % currentCandidates.length;
+      }
+      selectCandidate(nextIdx, true);
+    }
+  </script>
+</body>
+</html>
